@@ -67,7 +67,17 @@ ul{margin:4px 0 0;padding-left:20px}li{margin-bottom:6px}
 .legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .past{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .past button{display:flex;justify-content:space-between;gap:10px;width:100%;background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:12px;color:var(--ink);padding:10px 12px;font:15px var(--body);cursor:pointer;text-align:left}
-.past button span:last-child{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+.past button>span:last-child{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:center;background:rgba(11,21,70,.96);border-top:1px solid var(--line);padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));backdrop-filter:blur(8px);z-index:5}
+.tabs button{background:none;border:0;color:var(--muted);font:20px var(--body);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:72px;cursor:pointer;padding:4px}
+.tabs button span{font-size:12px;font-weight:600}
+.tabs button[aria-current="page"]{color:var(--gold)}
+.tabs .plus{width:58px;min-width:58px;height:58px;border-radius:50%;margin-top:-26px;background:linear-gradient(135deg,var(--gold),var(--coral));color:#1B1030;font-size:32px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.45);justify-content:center}
+.tabs .plus[aria-current="page"]{color:#1B1030;outline:3px solid var(--cream)}
+.wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))!important}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0;font-size:14.5px}
+.facts dt{color:var(--cream);font-weight:700}.facts dd{margin:0;color:var(--ink);min-width:0}
+.past button>span:first-child{min-width:0}
 footer{text-align:center;font-size:13px;color:var(--muted);margin-top:10px}
 @media (prefers-reduced-motion:no-preference){.f{transition:width .8s ease}}
 </style>
@@ -842,65 +852,84 @@ function bodygraph(state,defined,col,label){
 const soloGraph=(c,name)=>bodygraph(g=>{const x=c.hd.gates[g];return !x?[]:x.p&&x.d?['a','b']:x.p?['a']:['b'];},c.hd.defined,{a:'#FFF1DC',b:'#FF7A5C'},`${name}'s Human Design chart`);
 const pairGraph=(c1,c2,h,n1,n2)=>bodygraph(g=>{const a=!!c1.hd.gates[g],b=!!c2.hd.gates[g];return a&&b?['a','b']:a?['a']:b?['b']:[];},h.defined,{a:'#FFC229',b:'#6EC8FF'},`Connection chart for ${n1} and ${n2}`);
 
-/* ---------- screens ---------- */
+/* ---------- screens: My chart | + | People ---------- */
 let me=store.get('me',null);
-function home(){
-  if(!me) return setupMe();
-  const c=chartOf(me);
-  document.title=`${me.n}'s Energy Match`;
-  $('app').innerHTML=`${MARK}<h1>Are you <em>${esc(me.n)}'s</em> energetic match?</h1>
-  <p class="lead">Put in your birthday, birth time and city. In a second you'll see how your energy fits with ${esc(me.n)}'s, by astrology and Human Design.</p>
-  <div class="card me"><div class="who"><span class="small">${esc(me.n)} is a</span>${chipRow(c)}</div></div>
-  <div class="card"><h2>Your birth details</h2>${birthForm('t','Your first name')}<button class="btn" id="go" type="button">See if we match</button><p class="err" id="terr" role="alert"></p>
-    <p class="small" style="margin-top:6px">Your details stay on this phone and are never sent anywhere.</p></div>
-  <button class="btn ghost" id="mine" type="button">${esc(me.n)}'s list</button>
-  <footer>For fun and reflection, not a promise.</footer>`;
-  const st={};wirePlace('t',st);
-  $('mine').onclick=owner;
-  $('go').onclick=()=>{try{const them=readForm('t',st);
-    const list=store.get('past',[]).filter(p=>!(p.n===them.n&&p.date===them.date));list.unshift(them);store.set('past',list.slice(0,50));
-    result(them);}catch(e){$('terr').textContent=typeof e==='string'?e:'Something is off. Check the details.';}};
-}
-/* The owner's page: everyone checked on this phone, best first. Kept off the main screen so the next person doesn't see it. */
-function owner(){
-  const past=store.get('past',[]),c=chartOf(me);
-  const rows=past.map((p,i)=>({p,i,s:compat(c,chartOf(p),'','').total})).sort((a,b)=>b.s-a.s);
-  $('app').innerHTML=`<h1><em>${esc(me.n)}'s</em> list</h1>
-  <div class="card">${rows.length?`<div class="past">${rows.map(r=>`<button type="button" data-i="${r.i}"><span>${esc(r.p.n)}</span><span>${r.s}%</span></button>`).join('')}</div>`:'<p class="small">Nobody yet. Hand someone your phone on the main screen.</p>'}
-    <p class="small" style="margin-top:8px">Best match first. Saved only on this phone.</p></div>
-  <div class="card me"><div class="who"><span class="small">Your chart</span><br><b>${esc(me.n)}</b>${chipRow(c)}</div><button class="btn ghost small" id="editMe" type="button">Edit</button></div>
-  ${rows.length?'<button class="btn ghost" id="clear" type="button">Clear the list</button>':''}
-  <button class="btn" id="back" type="button">Back to the main screen</button>`;
-  document.querySelectorAll('.past button').forEach(b=>b.onclick=()=>result(past[+b.dataset.i],true));
-  $('editMe').onclick=()=>setupMe(true);
-  $('back').onclick=home;
-  const cl=$('clear');if(cl)cl.onclick=()=>{if(cl.dataset.sure){store.set('past',[]);owner();}else{cl.dataset.sure=1;cl.textContent='Tap again to clear everyone';}};
+const people=()=>store.get('past',[]);
+function frame(html,active){
+  $('app').innerHTML=html;
+  const nav=$('nav');nav.hidden=!me;
+  nav.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===active?'page':'false'));
   window.scrollTo(0,0);
 }
+function go(t){({chart:myChart,people:peopleList,add:addPerson})[t]();}
+function myChart(){
+  if(!me) return setupMe();
+  const c=chartOf(me),h=c.hd,T=HD_TYPES[h.type]||{},n=people().length;
+  document.title=`${me.n}'s Energy Match`;
+  frame(`<h1><em>${esc(me.n)}</em></h1>${chipRow(c).replace('class="chips"','class="chips" style="justify-content:center"')}
+  <div class="card"><h2>Your Human Design</h2>
+    <div class="graphs"><figure class="wide" style="max-width:340px;margin:0 auto">${soloGraph(c,me.n)}</figure></div>
+    <div class="legend"><span><i style="background:#FFF1DC"></i>Conscious</span><span><i style="background:#FF7A5C"></i>Unconscious</span><span>Colored = defined</span></div>
+    <dl class="facts">
+      <dt>Type</dt><dd>${esc(h.type)}. ${esc(T.d||'')}</dd>
+      <dt>Strategy</dt><dd>${esc(T.s||'')}</dd>
+      <dt>Authority</dt><dd>${esc(h.auth)}. ${esc(AUTH[h.auth]||'')}</dd>
+      <dt>Profile</dt><dd>${esc(h.profile)}</dd>
+      <dt>Definition</dt><dd>${esc(h.defName)}</dd>
+      <dt>Cross</dt><dd>${esc(h.cross)}</dd>
+    </dl></div>
+  <div class="card"><h2>Your big three</h2>
+    <p><b>☉ Sun in ${esc(signName(c.planets[0].lon))}.</b> Your core self.</p>
+    <p style="margin-top:6px"><b>☽ Moon in ${esc(signName(c.planets[1].lon))}.</b> What you need to feel at home.</p>
+    <p style="margin-top:6px"><b>↑ Rising in ${esc(signName(c.asc))}.</b> How you come across at first.</p></div>
+  <button class="btn" type="button" id="addBig">＋ Add someone you met</button>
+  <p class="small" style="text-align:center">${n?`${n} ${n===1?'person':'people'} saved. See them in People.`:'Tap ＋ and hand them your phone, or fill it in together.'}</p>
+  <button class="btn ghost" id="editMe" type="button">Edit my birth details</button>`,'chart');
+  $('addBig').onclick=()=>go('add');$('editMe').onclick=()=>setupMe(true);
+}
+function addPerson(){
+  frame(`<h1>Are you <em>${esc(me.n)}'s</em> energetic match?</h1>
+  <p class="lead">Put in your birthday, birth time and city to see how your energy fits with ${esc(me.n)}'s.</p>
+  <div class="card">${birthForm('t','Your first name')}<button class="btn" id="go" type="button">See if we match</button><p class="err" id="terr" role="alert"></p>
+    <p class="small" style="margin-top:6px">Saved only on this phone. Never sent anywhere.</p></div>`,'add');
+  const st={};wirePlace('t',st);
+  $('go').onclick=()=>{try{const them=readForm('t',st);them.at=Date.now();
+    const list=people().filter(p=>!(p.n===them.n&&p.date===them.date));list.unshift(them);store.set('past',list.slice(0,200));
+    result(them);}catch(e){$('terr').textContent=typeof e==='string'?e:'Something is off. Check the details.';}};
+}
+function peopleList(){
+  const c=chartOf(me),list=people();
+  const rows=list.map((p,i)=>{const cp=chartOf(p);return {p,i,s:compat(c,cp,'','').total,sun:signName(cp.planets[0].lon),type:cp.hd.type};}).sort((a,b)=>b.s-a.s);
+  frame(`<h1>People</h1><p class="lead">Everyone you've added, best match first.</p>
+  <div class="card">${rows.length?`<div class="past">${rows.map(r=>`<button type="button" data-i="${r.i}"><span><b>${esc(r.p.n)}</b><br><span class="small">${esc(r.sun)} Sun · ${esc(r.type)}</span></span><span>${r.s}%</span></button>`).join('')}</div>`
+    :'<p class="small">Nobody yet. Tap ＋ to add the first person.</p>'}</div>
+  <p class="small" style="text-align:center">Saved only on this phone.</p>`,'people');
+  document.querySelectorAll('.past button').forEach(b=>b.onclick=()=>result(list[+b.dataset.i],true));
+}
 function setupMe(editing){
-  $('app').innerHTML=`${MARK}<h1>Start with <em>your</em> chart</h1>
-  <p class="lead">Put in your own birth details once. This phone remembers them. Then hand your phone to anyone you meet and they put in theirs.</p>
-  <div class="card">${birthForm('m','Your first name')}<button class="btn" id="save" type="button">${editing?'Save':'Save my chart'}</button>${editing?'<button class="btn ghost" id="cancel" type="button" style="margin-top:10px">Cancel</button>':''}<p class="err" id="merr" role="alert"></p></div>`;
+  frame(`${MARK}<h1>Start with <em>your</em> chart</h1>
+  <p class="lead">Put in your own birth details once. This phone remembers them. Then tap ＋ to add anyone you meet.</p>
+  <div class="card">${birthForm('m','Your first name')}<button class="btn" id="save" type="button">${editing?'Save':'Save my chart'}</button>${editing?'<button class="btn ghost" id="cancel" type="button" style="margin-top:10px">Cancel</button>':''}<p class="err" id="merr" role="alert"></p></div>`,'chart');
   const st={};wirePlace('m',st);if(editing&&me)fillForm('m',me,st);
-  $('save').onclick=()=>{try{me=readForm('m',st);chartOf(me);store.set('me',me);home();}catch(e){$('merr').textContent=typeof e==='string'?e:'Something is off. Check the details.';}};
-  if(editing)$('cancel').onclick=home;
+  $('save').onclick=()=>{try{me=readForm('m',st);chartOf(me);store.set('me',me);go('chart');}catch(e){$('merr').textContent=typeof e==='string'?e:'Something is off. Check the details.';}};
+  if(editing)$('cancel').onclick=()=>go('chart');
 }
 const verdictOf=n=>n>=80?'Cosmic match':n>=68?'Strong energy match':n>=56?'Good energy':n>=45?'Slow burn':'Opposites: spicy, but work';
 const bar=(label,v,color)=>`<div class="bar"><div class="t"><span>${esc(label)}</span><b>${v}%</b></div><div class="b"><div class="f" style="width:${v}%;background:${color}"></div></div></div>`;
 function result(them,fromList){
   const c1=chartOf(me),c2=chartOf(them),s=compat(c1,c2,`${me.n}'s`,'Your'),h=s.hd;
   const em=h.cats.em.map(x=>`${x.n} (${x.a}-${x.b})`),comp=h.cats.comp.map(x=>x.n),both=h.cats.both.map(x=>x.n);
-  $('app').innerHTML=`<h1>${esc(them.n)} <em>+</em> ${esc(me.n)}</h1>
+  frame(`<h1>${esc(them.n)} <em>+</em> ${esc(me.n)}</h1>
   <div class="card"><div class="big">${s.total}%</div><div class="verdict">${esc(verdictOf(s.total))}</div><div class="sub">overall energy match</div>
     ${bar('Chemistry (astrology)',s.astro,'var(--coral)')}${bar('Energy fit (Human Design)',s.design,'var(--gold)')}</div>
   <div class="card"><h2>What clicks</h2><ul>${s.good.length?s.good.map(g=>`<li><b>${esc(cap(g.why))}.</b> ${esc(g.txt)}.</li>`).join(''):'<li>No big planet links. This one grows slowly, through time together more than instant spark.</li>'}</ul></div>
   ${s.hard.length?`<div class="card"><h2>Where you'd need patience</h2><ul>${s.hard.map(g=>`<li>${esc(g.txt)}${g.why?`: ${esc(g.why)}`:''}.</li>`).join('')}</ul></div>`:''}
-  <div class="card"><h2>Human Design</h2><p>You're a ${esc(c2.hd.type)} (${esc(c2.hd.profile)}). ${esc(me.n)} is a ${esc(c1.hd.type)} (${esc(c1.hd.profile)}). ${esc(COMP_TYPE[h.type]||'')}</p>
-    <ul style="margin-top:8px">${em.length?`<li><b>Sparks:</b> you each hold half of ${esc(em.join(', '))}. Together they switch on, which feels like pull and attraction.</li>`:''}
+  <div class="card"><h2>Human Design</h2><p>${esc(them.n)} is a ${esc(c2.hd.type)} (${esc(c2.hd.profile)}). ${esc(me.n)} is a ${esc(c1.hd.type)} (${esc(c1.hd.profile)}). ${esc(COMP_TYPE[h.type]||'')}</p>
+    <ul style="margin-top:8px">${em.length?`<li><b>Sparks:</b> each of you holds half of ${esc(em.join(', '))}. Together they switch on, which feels like pull and attraction.</li>`:''}
     ${comp.length?`<li><b>Compromise:</b> ${esc(comp.join(', '))}. One of you has the full channel and the other only half, so one may feel they give in here.</li>`:''}
     ${both.length?`<li><b>Easy friendship:</b> you share ${esc(both.join(', '))}, so you get each other there.</li>`:''}
     ${!em.length&&!comp.length&&!both.length?'<li>Few channel links, so you each keep your own energy and build the connection over time.</li>':''}</ul></div>
-  <div class="card"><h2>Your charts</h2>
+  <div class="card"><h2>Both charts</h2>
     <div class="graphs">
       <figure><figcaption>${esc(them.n)}</figcaption>${soloGraph(c2,them.n)}<p class="small" style="text-align:center">${esc(c2.hd.type)} · ${esc(c2.hd.auth)}</p></figure>
       <figure><figcaption>${esc(me.n)}</figcaption>${soloGraph(c1,me.n)}<p class="small" style="text-align:center">${esc(c1.hd.type)} · ${esc(c1.hd.auth)}</p></figure>
@@ -910,12 +939,19 @@ function result(them,fromList){
     <div class="graphs"><figure class="wide" style="max-width:380px;margin:6px auto 0">${pairGraph(c1,c2,h,me.n,them.n)}</figure></div>
     <div class="legend"><span><i style="background:#FFC229"></i>${esc(me.n)}</span><span><i style="background:#6EC8FF"></i>${esc(them.n)}</span><span>Together: ${esc(h.type)}</span></div></div>
   <div class="card"><h2>${esc(them.n)}</h2>${chipRow(c2)}<h2 style="margin-top:14px">${esc(me.n)}</h2>${chipRow(c1)}</div>
-  <button class="btn" id="back" type="button">${fromList?`Back to ${esc(me.n)}'s list`:'Done, hand the phone back'}</button>
-  <footer>For fun and reflection, not a promise.</footer>`;
-  $('back').onclick=fromList?owner:home;
-  window.scrollTo(0,0);
+  <button class="btn" id="back" type="button">${fromList?'Back to People':'Done'}</button>
+  <button class="btn ghost" id="del" type="button">Remove ${esc(them.n)}</button>
+  <footer>For fun and reflection, not a promise.</footer>`,'people');
+  $('back').onclick=()=>go(fromList?'people':'chart');
+  const d=$('del');d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent=`Tap again to remove ${them.n}`;return;}
+    store.set('past',people().filter(p=>!(p.n===them.n&&p.date===them.date&&p.time===them.time)));go('people');};
 }
-home();
+document.body.insertAdjacentHTML('beforeend',`<nav id="nav" class="tabs" hidden aria-label="Main">
+  <button type="button" data-tab="chart">☉<span>My chart</span></button>
+  <button type="button" data-tab="add" class="plus" aria-label="Add a person">＋</button>
+  <button type="button" data-tab="people">♥<span>People</span></button></nav>`);
+document.querySelectorAll('#nav [data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+go('chart');
 </script>
 
 </body>
