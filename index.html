@@ -868,6 +868,13 @@ const soloGraph=(c,name)=>bodygraph(g=>{const x=c.hd.gates[g];return !x?[]:x.p&&
 const pairGraph=(c1,c2,h,n1,n2)=>bodygraph(g=>{const a=!!c1.hd.gates[g],b=!!c2.hd.gates[g];return a&&b?['a','b']:a?['a']:b?['b']:[];},h.defined,{a:'#FFC229',b:'#6EC8FF'},`Connection chart for ${n1} and ${n2}`);
 
 /* ---------- screens: My chart | + | People ---------- */
+/* one-time setup link: #setup=<base64 JSON {me, people}> saves to this phone, then the hash is cleared */
+(function(){const m=location.hash.match(/^#setup=([A-Za-z0-9+/=_-]+)$/);if(!m)return;
+  try{const s=JSON.parse(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')));
+    if(s.me&&s.me.n&&s.me.date)store.set('me',s.me);
+    if(Array.isArray(s.people)){const old=store.get('past',[]),add=s.people.filter(p=>p&&p.n&&p.date&&!old.some(o=>o.n===p.n&&o.date===p.date));store.set('past',[...add,...old]);}
+  }catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);})();
 let me=store.get('me',null);
 const people=()=>store.get('past',[]);
 function frame(html,active){
