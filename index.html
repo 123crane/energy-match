@@ -774,14 +774,16 @@ function birthForm(id,nameLabel){
   <p class="hint">Needed for the Rising sign and Human Design. It's on the long-form birth certificate, or ask Mom.</p>
   <label for="${id}p">Birth city</label><input id="${id}p" autocomplete="off" placeholder="Start typing, e.g. Chicago">
   <div class="sugg" id="${id}s" hidden></div>
+  <p class="hint">Small town not listed? Pick the closest bigger city. Within about 30 miles barely changes the chart.</p>
   <label for="${id}z">Birth time zone</label><select id="${id}z">${TZS.map(z=>`<option${z==='America/Chicago'?' selected':''}>${esc(z)}</option>`).join('')}</select>`;
 }
 function wirePlace(id,st){
   const inp=$(id+'p'),box=$(id+'s');
-  inp.oninput=()=>{st.lat=st.lon=undefined;const q=inp.value.trim().toLowerCase();if(q.length<2){box.hidden=true;return;}
+  const norm=s=>s.toLowerCase().replace(/\bsaint\b/g,'st').replace(/[^a-z0-9,]/g,'');
+  inp.oninput=()=>{st.lat=st.lon=undefined;const q=norm(inp.value.trim());if(q.length<2){box.hidden=true;return;}
     const out=[],seen=new Set();
-    for(const c of CITIES)if(c.n.toLowerCase().startsWith(q)){out.push({...c,pop:1e9});seen.add(c.n.toLowerCase());}
-    for(const p of PLACES){if(out.length>40)break;if(p.n.toLowerCase().startsWith(q)&&!seen.has(p.n.toLowerCase())){out.push(p);seen.add(p.n.toLowerCase());}}
+    for(const c of CITIES)if(norm(c.n).startsWith(q)){out.push({...c,pop:1e9});seen.add(c.n.toLowerCase());}
+    for(const p of PLACES){if(out.length>40)break;if(norm(p.n).startsWith(q)&&!seen.has(p.n.toLowerCase())){out.push(p);seen.add(p.n.toLowerCase());}}
     const top=out.sort((a,b)=>b.pop-a.pop).slice(0,7);
     if(!top.length){box.hidden=true;return;}
     box.innerHTML=top.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.n)}</button>`).join('');box.hidden=false;
